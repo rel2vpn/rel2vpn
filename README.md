@@ -2,20 +2,20 @@
 
 **Stay connected worldwide.**
 
-rel² VPN is a WireGuard-based VPN with apps for **macOS, Windows and Linux** and a
-headless **command-line client** for servers and routers. You sign in with your
-account, pick a route, and connect. Every route speaks three transports —
-standard **WireGuard**, obfuscated **AmneziaWG**, and a **TLS tunnel** — and the
-client tries them in order until one gets through, so it keeps working on hotel
-Wi‑Fi, mobile networks, and countries that block plain VPNs.
+rel² VPN is a route-first VPN with rules and Anchors: apps for **macOS, Windows
+and Linux** and a headless **command-line client** for servers and routers. You
+sign in with your account, pick a route, and connect. Every route connects three
+ways — **standard UDP**, **stealth UDP** that does not look like a VPN, and a
+**TLS tunnel** — and the client tries them in order until one gets through, so it
+keeps working on hotel Wi‑Fi, mobile networks, and countries that block plain VPNs.
 
 **Website & account: [rel2.com](https://rel2.com)** · **Support: support@rel2.com**
 
 > This repository hosts the **official release binaries** (see
 > [Releases](../../releases)) and this manual. The application source is private.
 > Phones (iOS / Android) and routers do **not** need anything from here — add the
-> device in your account and scan its QR code or import its `.conf` into the
-> standard WireGuard or AmneziaVPN app.
+> device in your account and scan its QR code or import its `.conf` into the VPN
+> app or router you already have ([the ones that work](https://rel2.com/apps)).
 
 ---
 
@@ -60,8 +60,8 @@ Wi‑Fi, mobile networks, and countries that block plain VPNs.
 ## What you get
 
 - **One app, every desktop** — the same experience on macOS, Windows and Linux.
-- **Always connects** — WireGuard, AmneziaWG and TLS are tried automatically; if
-  one is blocked, the next gets through.
+- **Always connects** — standard, stealth and TLS are tried automatically; if one
+  is blocked, the next gets through.
 - **Choose where you appear online** — direct routes, double routes (enter in one
   country, exit in another), chains of three or more servers, and multi-hop
   graphs. Higher plans can build their own routes.
@@ -118,7 +118,7 @@ Latest release, always at these links:
 | Linux — x64 | [rel2-vpn_linux_amd64.tar.gz](../../releases/latest/download/rel2-vpn_linux_amd64.tar.gz) |
 | Linux — ARM64 | [rel2-vpn_linux_arm64.tar.gz](../../releases/latest/download/rel2-vpn_linux_arm64.tar.gz) |
 | CLI `wgclient` — Linux x64 / ARM64 / ARMv7 (32-bit Raspberry Pi OS), macOS Intel/Apple, Windows x64/ARM64, OpenWrt (mipsle) | see the [release assets](../../releases/latest) (`wgclient_<os>_<arch>.tar.gz` / `.zip`) |
-| Android · iPhone / iPad | in preparation — the same app on a phone (sign in, Home, Routes, Devices, Account); until the store listings exist, any WireGuard or AmneziaVPN app works with a configuration from **Devices → GenConfig** on rel2.com |
+| Android · iPhone / iPad | in preparation — the same app on a phone (sign in, Home, Routes, Devices, Account); until the store listings exist, [another VPN app](https://rel2.com/apps) works with a configuration from **Devices → GenConfig** on rel2.com |
 
 Every release ships a `SHA256SUMS` file — see [Verify what you run](#verify-what-you-run).
 
@@ -508,7 +508,7 @@ resolver for the route. The Anchor screen's connection details and
 - **No ports to open.** The Anchor dials *out* to the rel2 node with a certificate
   of its own (a separate certificate authority — an Anchor can never pass as a
   rel2 node, nor the other way round). The link itself runs two ways at once:
-  **direct** — plain WireGuard over UDP to the entry node's link port (the
+  **direct** — encrypted UDP straight to the entry node's link port (the
   Anchor sends first, so the home router's NAT lets the answers back in) — and
   **relay**, the same packets inside the TLS connection, for networks where UDP
   is filtered. Handshakes go out on both; whichever answers carries the traffic,
@@ -605,8 +605,8 @@ by its name; without one, the last route again. It finds or creates this
 machine's device (named after the hostname, or `--device`), pulls its
 configuration from your account, and hands it to the tunnel service — no `sudo`
 once the service is installed.
-`--transport` forces a carrier instead of the automatic ladder: `udp` (WireGuard /
-AmneziaWG) or `tcp` (the TLS stream fallback).
+`--transport` forces a carrier instead of the automatic ladder: `udp` (standard or
+stealth) or `tcp` (the TLS stream fallback).
 
 ```bash
 wgclient up 3
@@ -667,8 +667,8 @@ every user of the machine.
 
 #### `wgclient import <source>`
 Save a tunnel configuration by hand — the **offline fallback** when you cannot sign
-in. `<source>` is a WireGuard/AmneziaWG `.conf` file, a `vpn://…` AmneziaVPN key, or
-`-` to read from standard input. Prefer `login` + `up`, which keep the config in
+in. `<source>` is a device's `.conf` file or `vpn://…` key from your account, or `-`
+to read from standard input. Prefer `login` + `up`, which keep the config in
 sync with your account.
 
 #### `wgclient run`
@@ -704,9 +704,8 @@ it when your route or keys change.
 
 When you connect, the client creates a **virtual network interface** (a TUN
 device) — a network card that exists in software. The operating system routes your
-traffic into it; the client encrypts each packet with WireGuard (or the
-obfuscated AmneziaWG variant) and sends the encrypted result to the entry server;
-replies come back the same way and are decrypted. The virtual interface is what
+traffic into it; the client encrypts each packet and sends the result to the entry
+server; replies come back the same way and are decrypted. The virtual interface is what
 lets the OS treat "the VPN" like any other network and send some or all of your
 traffic through it.
 
@@ -714,22 +713,22 @@ The interface is named per platform:
 
 | OS | Interface | Technology |
 |---|---|---|
-| macOS | `utun` (a `utunN` is assigned) | in-process WireGuard/AmneziaWG over the system `utun` driver |
-| Linux | `wgc0` | in-process WireGuard/AmneziaWG over `/dev/net/tun` |
-| Windows | `wgc0` ("WireGuard Tunnel") | in-process WireGuard/AmneziaWG over the **wintun** driver installed beside it |
+| macOS | `utun` (a `utunN` is assigned) | inside the client, over the system `utun` driver |
+| Linux | `wgc0` | inside the client, over `/dev/net/tun` |
+| Windows | `wgc0` | inside the client, over the **wintun** driver installed beside it |
 
-The WireGuard/AmneziaWG engine runs in **user space** inside the client, so no
-kernel module or extra driver needs to be installed (on Windows the installer puts
-WireGuard LLC's signed `wintun.dll` beside the service).
+The tunnel runs in **user space** inside the client, so no kernel module or extra
+driver needs to be installed (on Windows the installer puts the signed `wintun.dll`
+beside the service).
 
 ### The always-connect transport ladder
 
 Every route can carry traffic three ways, and the client tries them in order until
 one completes a handshake:
 
-1. **WireGuard over UDP** — the fast default.
-2. **AmneziaWG over UDP** — WireGuard wrapped in traffic obfuscation, so
-   deep-packet-inspection equipment does not recognise it as a VPN.
+1. **Standard UDP** — the fast default.
+2. **Stealth UDP** — the same tunnel in disguise, so deep-packet-inspection
+   equipment does not recognise it as a VPN.
 3. **TLS over TCP** — a tunnel that looks like ordinary encrypted web traffic, for
    networks that block or throttle UDP.
 
@@ -807,10 +806,10 @@ your user (`0600`).
 | Linux / macOS | `/var/lib/wgclient/` (recorded in `/etc/wgclient/home`) |
 | Windows | `%ProgramData%\wgclient\` |
 
-Under `conf/` it holds `device.key` (this machine's WireGuard keypair — generated
+Under `conf/` it holds `device.key` (this machine's key pair — generated
 here by the service; only the public key is ever sent to the server, which
 therefore cannot impersonate your device), `tunnel.conf` (the active
-WireGuard/AmneziaWG configuration, including that private key), `route.name`
+tunnel configuration, including that private key), `route.name`
 (the current route), a `down` marker when you have disconnected, `hosts.cache` (last-known server addresses, so a
 reconnect works even if DNS is briefly unavailable), `conn.log` (the recent
 connection log you see in the app), and — on an Anchor — `anchor.json` (the
